@@ -61,7 +61,7 @@ class SpaFilterTimeSelect(SpaSelectBase):
                 self._attr_current_option = time_str
                 _LOGGER.debug("Updated Filter Time %s: %s", self._filter_data["port"], time_str)
 
-    async def _try_set_filter_time(self, time_str: str, is_retry: bool = False) -> bool:
+    async def _try_set_filter_time(self, time_str: str) -> bool:
         """Pokus o nastavení času filtru s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -101,7 +101,7 @@ class SpaFilterTimeSelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setFilterCycle, parameter %s is not supported", time_str)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setFilterCycle", time_str)
                 return False
             
             if response_data:
@@ -124,19 +124,17 @@ class SpaFilterTimeSelect(SpaSelectBase):
                     if response_time_str == time_str:
                         self._attr_current_option = time_str
                         _LOGGER.info(
-                            "Successfully set filter %s time to %s%s",
+                            "Successfully set filter %s time to %s",
                             self._filter_data["port"],
                             time_str,
-                            " (2nd attempt)" if is_retry else ""
                         )
                         return True
                     else:
                         _LOGGER.warning(
-                            "Filter %s time was not set. Expected: %s, Current: %s%s",
+                            "Filter %s time was not set. Expected: %s, Current: %s",
                             self._filter_data["port"],
                             time_str,
                             response_time_str,
-                            " (2nd attempt)" if is_retry else ""
                         )
                         return False
                 else:
@@ -165,14 +163,7 @@ class SpaFilterTimeSelect(SpaSelectBase):
 
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_filter_time(option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set filter %s time to %s", self._filter_data["port"], option)
-                success = await self._try_set_filter_time(option, True)
+            await self._try_set_filter_time(option)
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -263,7 +254,7 @@ class SpaFilterDurationSelect(SpaSelectBase):
                 _LOGGER.debug("Updated Filter Duration %s: %s (%d minutes)", 
                              self._filter_data["port"], duration_str, duration_minutes)
 
-    async def _try_set_filter_duration(self, duration_str: str, is_retry: bool = False) -> bool:
+    async def _try_set_filter_duration(self, duration_str: str) -> bool:
         """Pokus o nastavení délky filtru s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -303,7 +294,7 @@ class SpaFilterDurationSelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setFilterCycle, parameter %s is not supported", duration_str)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setFilterCycle", duration_str)
                 return False
             
             if response_data:
@@ -325,19 +316,17 @@ class SpaFilterDurationSelect(SpaSelectBase):
                     if response_duration_str == duration_str:
                         self._attr_current_option = duration_str
                         _LOGGER.info(
-                            "Successfully set filter %s duration to %s%s",
+                            "Successfully set filter %s duration to %s",
                             self._filter_data["port"],
                             duration_str,
-                            " (2nd attempt)" if is_retry else ""
                         )
                         return True
                     else:
                         _LOGGER.warning(
-                            "Filter %s duration was not set. Expected: %s, Current: %s%s",
+                            "Filter %s duration was not set. Expected: %s, Current: %s",
                             self._filter_data["port"],
                             duration_str,
                             response_duration_str,
-                            " (2nd attempt)" if is_retry else ""
                         )
                         return False
                 else:
@@ -366,14 +355,7 @@ class SpaFilterDurationSelect(SpaSelectBase):
 
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_filter_duration(option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set filter %s duration to %s", self._filter_data["port"], option)
-                success = await self._try_set_filter_duration(option, True)
+            await self._try_set_filter_duration(option)
                 
             await self._shared_data.async_force_update()
         except Exception as e:

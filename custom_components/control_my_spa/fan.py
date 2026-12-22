@@ -222,7 +222,7 @@ class SpaPumpFan(FanEntity):
         # Výchozí: pokud je OFF nebo neznámý stav, vrať OFF nebo LOW
         return off_state
 
-    async def _try_set_pump_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_pump_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu pumpy s možností opakování."""
         self._is_processing = True  # Zneplatnění ovládání
         self.async_write_ha_state()
@@ -230,26 +230,24 @@ class SpaPumpFan(FanEntity):
         try:
             response_data = await self._shared_data._client.setJetState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setJetState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
             new_state = self._get_pump_state(response_data)
             
             if new_state == target_state:
                 self._attr_preset_mode = target_state
                 _LOGGER.info(
-                    "Successfully set pump %s to %s%s",
+                    "Successfully set pump %s to %s",
                     self._pump_data["port"],
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Pump %s was not set. Expected state: %s, Current state: %s%s",
+                    "Pump %s was not set. Expected state: %s, Current state: %s",
                     self._pump_data["port"],
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:

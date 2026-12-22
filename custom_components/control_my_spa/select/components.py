@@ -65,7 +65,7 @@ class SpaPumpSelect(SpaSelectBase):
                     self._attr_current_option = pump_value
                 _LOGGER.debug("Updated Pump %s: %s", self._pump_data["port"], self._attr_current_option)
 
-    async def _try_set_pump_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_pump_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu čerpadla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -73,7 +73,7 @@ class SpaPumpSelect(SpaSelectBase):
         try:
             response_data = await self._shared_data._client.setJetState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setJetState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
             pump = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "PUMP" and comp["port"] == self._pump_data["port"]),
@@ -84,19 +84,17 @@ class SpaPumpSelect(SpaSelectBase):
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(
-                    "Successfully set pump %s to %s%s",
+                    "Successfully set pump %s to %s",
                     self._pump_data["port"],
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Pump %s was not set. Expected state: %s, Current state: %s%s",
+                    "Pump %s was not set. Expected state: %s, Current state: %s",
                     self._pump_data["port"],
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -111,14 +109,7 @@ class SpaPumpSelect(SpaSelectBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._pump_data["port"])
-            
-            # První pokus
-            success = await self._try_set_pump_state(device_number, option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set pump %s to %s", self._pump_data["port"], option)
-                success = await self._try_set_pump_state(device_number, option, True)
+            await self._try_set_pump_state(device_number, option)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -164,7 +155,7 @@ class SpaLightSelect(SpaSelectBase):
                 self._attr_current_option = light["value"]
                 _LOGGER.debug("Updated Light %s: %s", self._light_data["port"], self._attr_current_option)
 
-    async def _try_set_light_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_light_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu světla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -172,7 +163,7 @@ class SpaLightSelect(SpaSelectBase):
         try:
             response_data = await self._shared_data._client.setLightState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setLightState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setLightState", target_state)
                 return False
             light = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "LIGHT" and comp["port"] == self._light_data["port"]),
@@ -183,19 +174,17 @@ class SpaLightSelect(SpaSelectBase):
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(
-                    "Successfully set light %s to %s%s",
+                    "Successfully set light %s to %s",
                     self._light_data["port"],
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Light %s was not set. Expected state: %s, Current state: %s%s",
+                    "Light %s was not set. Expected state: %s, Current state: %s",
                     self._light_data["port"],
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -210,14 +199,7 @@ class SpaLightSelect(SpaSelectBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._light_data["port"])
-            
-            # První pokus
-            success = await self._try_set_light_state(device_number, option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set light %s to %s", self._light_data["port"], option)
-                success = await self._try_set_light_state(device_number, option, True)
+            await self._try_set_light_state(device_number, option)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -263,7 +245,7 @@ class SpaBlowerSelect(SpaSelectBase):
                 self._attr_current_option = blower["value"]
                 _LOGGER.debug("Updated Blower %s: %s", self._blower_data["port"], self._attr_current_option)
 
-    async def _try_set_blower_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_blower_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu vzduchovače s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -271,7 +253,7 @@ class SpaBlowerSelect(SpaSelectBase):
         try:
             response_data = await self._shared_data._client.setBlowerState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setBlowerState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setBlowerState", target_state)
                 return False
             blower = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "BLOWER" and comp["port"] == self._blower_data["port"]),
@@ -282,19 +264,17 @@ class SpaBlowerSelect(SpaSelectBase):
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(
-                    "Successfully set blower %s to %s%s",
+                    "Successfully set blower %s to %s",
                     self._blower_data["port"],
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Blower %s was not set. Expected state: %s, Current state: %s%s",
+                    "Blower %s was not set. Expected state: %s, Current state: %s",
                     self._blower_data["port"],
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -309,14 +289,7 @@ class SpaBlowerSelect(SpaSelectBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._blower_data["port"])
-            
-            # První pokus
-            success = await self._try_set_blower_state(device_number, option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set blower %s to %s", self._blower_data["port"], option)
-                success = await self._try_set_blower_state(device_number, option, True)
+            await self._try_set_blower_state(device_number, option)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:

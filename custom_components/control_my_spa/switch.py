@@ -143,7 +143,7 @@ class SpaLightSwitch(SpaSwitchBase):
             else:
                 self._attr_is_on = False
 
-    async def _try_set_light_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_light_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu světla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -151,27 +151,25 @@ class SpaLightSwitch(SpaSwitchBase):
         try:
             response_data = await self._shared_data._client.setLightState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setLightState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setLightState", target_state)
                 return False
             new_state = self._get_light_state(response_data)
             
             if new_state == target_state:
                 self._attr_is_on = (target_state == self._on_value)
                 _LOGGER.info(
-                    "Successfully %s light %s%s",
+                    "Successfully %s light %s",
                     "turned on" if target_state == self._on_value else "turned off",
                     self._light_data["port"],
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Light %s was not %s. Expected state: %s, Current state: %s%s",
+                    "Light %s was not %s. Expected state: %s, Current state: %s",
                     self._light_data["port"],
                     "turned on" if target_state == self._on_value else "turned off",
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -182,14 +180,7 @@ class SpaLightSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._light_data["port"])
-            
-            # První pokus
-            success = await self._try_set_light_state(device_number, self._on_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on light %s", self._light_data["port"])
-                success = await self._try_set_light_state(device_number, self._on_value, True)
+            await self._try_set_light_state(device_number, self._on_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -204,14 +195,7 @@ class SpaLightSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._light_data["port"])
-            
-            # První pokus
-            success = await self._try_set_light_state(device_number, self._off_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off light %s", self._light_data["port"])
-                success = await self._try_set_light_state(device_number, self._off_value, True)
+            await self._try_set_light_state(device_number, self._off_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -293,7 +277,7 @@ class SpaPumpSwitch(SpaSwitchBase):
             else:
                 self._attr_is_on = False
 
-    async def _try_set_pump_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_pump_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu čerpadla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -301,7 +285,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             response_data = await self._shared_data._client.setJetState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setJetState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
             pump = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "PUMP" and comp["port"] == self._pump_data["port"]),
@@ -316,10 +300,9 @@ class SpaPumpSwitch(SpaSwitchBase):
             if expected_is_on == actual_is_on:
                 self._attr_is_on = actual_is_on
                 _LOGGER.info(
-                    "Successfully %s pump %s%s",
+                    "Successfully %s pump %s",
                     "turned on" if expected_is_on else "turned off",
                     self._pump_data["port"],
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
@@ -331,7 +314,6 @@ class SpaPumpSwitch(SpaSwitchBase):
                     expected_is_on,
                     new_state,
                     actual_is_on,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -342,14 +324,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._pump_data["port"])
-            
-            # První pokus
-            success = await self._try_set_pump_state(device_number, self._on_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on pump %s", self._pump_data["port"])
-                success = await self._try_set_pump_state(device_number, self._on_value, True)
+            await self._try_set_pump_state(device_number, self._on_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -364,14 +339,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._pump_data["port"])
-            
-            # První pokus
-            success = await self._try_set_pump_state(device_number, self._off_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off pump %s", self._pump_data["port"])
-                success = await self._try_set_pump_state(device_number, self._off_value, True)
+            await self._try_set_pump_state(device_number, self._off_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -446,7 +414,7 @@ class SpaPumpLowSwitch(SpaSwitchBase):
             else:
                 self._attr_is_on = False
 
-    async def _try_set_pump_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_pump_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu čerpadla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -454,7 +422,7 @@ class SpaPumpLowSwitch(SpaSwitchBase):
         try:
             response_data = await self._shared_data._client.setJetState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setJetState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
 
             pump = next(
@@ -470,10 +438,9 @@ class SpaPumpLowSwitch(SpaSwitchBase):
             if expected_is_on == actual_is_on:
                 self._attr_is_on = actual_is_on
                 _LOGGER.info(
-                    "Successfully %s pump Low %s%s",
+                    "Successfully %s pump Low %s",
                     "turned on" if expected_is_on else "turned off",
                     self._pump_data["port"],
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
@@ -485,7 +452,6 @@ class SpaPumpLowSwitch(SpaSwitchBase):
                     expected_is_on,
                     new_state,
                     actual_is_on,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -605,7 +571,7 @@ class SpaBlowerSwitch(SpaSwitchBase):
             else:
                 self._attr_is_on = False
 
-    async def _try_set_blower_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_blower_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu vzduchovače s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -613,7 +579,7 @@ class SpaBlowerSwitch(SpaSwitchBase):
         try:
             response_data = await self._shared_data._client.setBlowerState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setBlowerState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setBlowerState", target_state)
                 return False
             blower = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "BLOWER" and comp["port"] == self._blower_data["port"]),
@@ -628,10 +594,9 @@ class SpaBlowerSwitch(SpaSwitchBase):
             if expected_is_on == actual_is_on:
                 self._attr_is_on = actual_is_on
                 _LOGGER.info(
-                    "Successfully %s blower %s%s",
+                    "Successfully %s blower %s",
                     "turned on" if expected_is_on else "turned off",
                     self._blower_data["port"],
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
@@ -643,7 +608,6 @@ class SpaBlowerSwitch(SpaSwitchBase):
                     expected_is_on,
                     new_state,
                     actual_is_on,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -654,14 +618,7 @@ class SpaBlowerSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._blower_data["port"])
-            
-            # První pokus
-            success = await self._try_set_blower_state(device_number, self._on_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on blower %s", self._blower_data["port"])
-                success = await self._try_set_blower_state(device_number, self._on_value, True)
+            await self._try_set_blower_state(device_number, self._on_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -676,14 +633,7 @@ class SpaBlowerSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._blower_data["port"])
-            
-            # První pokus
-            success = await self._try_set_blower_state(device_number, self._off_value)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off blower %s", self._blower_data["port"])
-                success = await self._try_set_blower_state(device_number, self._off_value, True)
+            await self._try_set_blower_state(device_number, self._off_value)
                 
             await self._shared_data.async_force_update()
         except ValueError as ve:
@@ -733,7 +683,7 @@ class SpaTzlPowerSwitch(SpaSwitchBase):
             self._attr_is_on = self._get_tzl_power_state(data)
             _LOGGER.debug("Updated TZL Power: %s", self._attr_is_on)
 
-    async def _try_set_tzl_power_state(self, power_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_power_state(self, power_state: str) -> bool:
         """Pokus o nastavení stavu TZL světel s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -741,7 +691,7 @@ class SpaTzlPowerSwitch(SpaSwitchBase):
         try:
             response_data = await self._client.setChromazonePower(power_state)
             if response_data is None:
-                _LOGGER.warning("Function setChromazonePower, parameter %s is not supported", power_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazonePower", power_state)
                 return False
             
             new_state = self._get_tzl_power_state(response_data)
@@ -752,16 +702,14 @@ class SpaTzlPowerSwitch(SpaSwitchBase):
                 _LOGGER.info(
                     "Successfully %s TZL lights%s",
                     "turned on" if power_state == "ON" else "turned off",
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "TZL lights were not %s. Expected state: %s, Current state: %s%s",
+                    "TZL lights were not %s. Expected state: %s, Current state: %s",
                     "turned on" if power_state == "ON" else "turned off",
                     expected_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -772,14 +720,7 @@ class SpaTzlPowerSwitch(SpaSwitchBase):
         """Zapnutí TZL světel."""
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_tzl_power_state("ON")
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on TZL lights")
-                success = await self._try_set_tzl_power_state("ON", True)
+            await self._try_set_tzl_power_state("ON")
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -791,14 +732,7 @@ class SpaTzlPowerSwitch(SpaSwitchBase):
         """Vypnutí TZL světel."""
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_tzl_power_state("OFF")
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off TZL lights")
-                success = await self._try_set_tzl_power_state("OFF", True)
+            await self._try_set_tzl_power_state("OFF")
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -854,7 +788,7 @@ class SpaFilter2Switch(SpaSwitchBase):
             self._attr_is_on = self._get_filter2_state(data)
             _LOGGER.debug("Updated Filter 2: %s", self._attr_is_on)
 
-    async def _try_set_filter2_state(self, state: str, is_retry: bool = False) -> bool:
+    async def _try_set_filter2_state(self, state: str) -> bool:
         """Pokus o nastavení stavu druhého filtru s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -862,7 +796,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         try:
             response_data = await self._client.setFilter2Toggle(state)
             if response_data is None:
-                _LOGGER.warning("Function setFilter2Toggle, parameter %s is not supported", state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setFilter2Toggle", state)
                 return False
             
             new_state = self._get_filter2_state(response_data)
@@ -873,16 +807,14 @@ class SpaFilter2Switch(SpaSwitchBase):
                 _LOGGER.info(
                     "Successfully %s filter 2%s",
                     "turned on" if state == "ON" else "turned off",
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Filter 2 was not %s. Expected state: %s, Current state: %s%s",
+                    "Filter 2 was not %s. Expected state: %s, Current state: %s",
                     "turned on" if state == "ON" else "turned off",
                     expected_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -893,14 +825,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         """Zapnutí druhého filtru."""
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_filter2_state("ON")
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on filter 2")
-                success = await self._try_set_filter2_state("ON", True)
+            await self._try_set_filter2_state("ON")
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -912,14 +837,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         """Vypnutí druhého filtru."""
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_filter2_state("OFF")
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off filter 2")
-                success = await self._try_set_filter2_state("OFF", True)
+            await self._try_set_filter2_state("OFF")
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -968,7 +886,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
             self._attr_is_on = self._get_panel_lock_state(data)
             _LOGGER.debug("Updated Panel Lock: %s", self._attr_is_on)
 
-    async def _try_set_panel_lock_state(self, locked: bool, is_retry: bool = False) -> bool:
+    async def _try_set_panel_lock_state(self, locked: bool) -> bool:
         """Pokus o nastavení zámku panelu s možností opakování."""
         self._is_processing = True
         self.async_write_ha_state()
@@ -976,10 +894,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         try:
             response_data = await self._client.setPanelLock(locked)
             if response_data is None:
-                _LOGGER.warning(
-                    "Function setPanelLock, parameter %s is not supported",
-                    locked,
-                )
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setPanelLock", locked)
                 return False
 
             new_state = self._get_panel_lock_state(response_data)
@@ -988,16 +903,14 @@ class SpaPanelLockSwitch(SpaSwitchBase):
                 _LOGGER.info(
                     "Successfully %s panel%s",
                     "locked" if locked else "unlocked",
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
 
             _LOGGER.warning(
-                "Panel was not %s. Expected state: %s, Current state: %s%s",
+                "Panel was not %s. Expected state: %s, Current state: %s",
                 "locked" if locked else "unlocked",
                 locked,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -1008,10 +921,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         """Zamkne panel."""
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set_panel_lock_state(True)
-            if not success:
-                _LOGGER.info("Retrying to engage panel lock")
-                success = await self._try_set_panel_lock_state(True, True)
+            await self._try_set_panel_lock_state(True)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error engaging panel lock: %s", str(e))
@@ -1022,10 +932,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         """Odemkne panel."""
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set_panel_lock_state(False)
-            if not success:
-                _LOGGER.info("Retrying to release panel lock")
-                success = await self._try_set_panel_lock_state(False, True)
+            await self._try_set_panel_lock_state(False)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error releasing panel lock: %s", str(e))

@@ -335,7 +335,7 @@ class SpaTzlZoneLight(SpaSubscriberMixin, LightEntity):
                 )
                 
                 if response_data is None:
-                    _LOGGER.warning("Function setChromazoneColor, parameter 0 is not supported")
+                    _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneColor", 0)
                     return
                 
                 # Ukončit nastavení po zapnutí zóny
@@ -357,7 +357,7 @@ class SpaTzlZoneLight(SpaSubscriberMixin, LightEntity):
                 )
                 
                 if intensity_response is None:
-                    _LOGGER.warning("Function setChromazoneBrightness, parameter %s is not supported", intensity)
+                    _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneBrightness", intensity)
                 else:
                     _LOGGER.info("Successfully set TZL zone %s intensity to %s", self._tzl_zone_data["zoneId"], intensity)
             
@@ -383,7 +383,7 @@ class SpaTzlZoneLight(SpaSubscriberMixin, LightEntity):
                     )
                     
                     if color_response is None:
-                        _LOGGER.warning("Function setChromazoneColor, parameter %s is not supported", color_id)
+                        _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneColor", color_id)
                     else:
                         _LOGGER.info("Successfully set TZL zone %s color to color_id %s", self._tzl_zone_data["zoneId"], color_id)
                 else:
@@ -443,7 +443,7 @@ class SpaTzlZoneLight(SpaSubscriberMixin, LightEntity):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setChromazoneFunction (OFF), parameter is not supported")
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneFunction", "OFF")
                 return
             
             if response_data:

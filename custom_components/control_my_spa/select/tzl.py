@@ -53,7 +53,7 @@ class SpaTzlZoneModeSelect(SpaSelectBase):
                 self._attr_current_option = tzl_zone["state"]
                 _LOGGER.debug("Updated TZL Zone Mode %s: %s", self._tzl_zone_data["zoneId"], self._attr_current_option)
 
-    async def _try_set_tzl_zone_mode(self, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_zone_mode(self, target_state: str) -> bool:
         """Pokus o nastavení režimu TZL zóny s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -67,7 +67,7 @@ class SpaTzlZoneModeSelect(SpaSelectBase):
                 )
                 
                 if response_data is None:
-                    _LOGGER.warning("Function setChromazoneColor, parameter 0 is not supported")
+                    _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneColor", 0)
                     return False
             else:
                 # Pro ostatní stavy se volá setChromazoneFunction
@@ -77,7 +77,7 @@ class SpaTzlZoneModeSelect(SpaSelectBase):
                 )
                 
                 if response_data is None:
-                    _LOGGER.warning("Function setChromazoneFunction, parameter %s is not supported", target_state)
+                    _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneFunction", target_state)
                     return False
             
             if response_data:
@@ -95,19 +95,17 @@ class SpaTzlZoneModeSelect(SpaSelectBase):
                 if new_state == target_state:
                     self._attr_current_option = target_state
                     _LOGGER.info(
-                        "Successfully set TZL zone %s to mode %s%s",
+                        "Successfully set TZL zone %s to mode %s",
                         self._tzl_zone_data["zoneId"],
                         target_state,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return True
                 else:
                     _LOGGER.warning(
-                        "TZL zone %s was not set. Expected state: %s, Current state: %s%s",
+                        "TZL zone %s was not set. Expected state: %s, Current state: %s",
                         self._tzl_zone_data["zoneId"],
                         target_state,
                         new_state,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return False
             else:
@@ -133,14 +131,7 @@ class SpaTzlZoneModeSelect(SpaSelectBase):
 
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_tzl_zone_mode(option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set TZL zone %s to %s", self._tzl_zone_data["zoneId"], option)
-                success = await self._try_set_tzl_zone_mode(option, True)
+            await self._try_set_tzl_zone_mode(option)
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -467,7 +458,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
                 _LOGGER.debug("Updated TZL Color Select %s: %s (RGB: %s,%s,%s)", 
                              self._tzl_zone_data["zoneId"], self._current_option, red, green, blue)
 
-    async def _try_set_tzl_zone_off(self, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_zone_off(self) -> bool:
         """Pokus o vypnutí TZL zóny s možností opakování."""
         try:
             response_data = await self._shared_data._client.setChromazoneFunction(
@@ -476,7 +467,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setChromazoneFunction (OFF), parameter is not supported")
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneFunction", "OFF")
                 return False
             
             if response_data:
@@ -494,17 +485,15 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
                 if new_state == "OFF":
                     self._current_option = "OFF"
                     _LOGGER.info(
-                        "Successfully turned off TZL zone %s%s",
+                        "Successfully turned off TZL zone %s",
                         self._tzl_zone_data["zoneId"],
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return True
                 else:
                     _LOGGER.warning(
-                        "TZL zone %s was not turned off. Expected state: OFF, Current state: %s%s",
+                        "TZL zone %s was not turned off. Expected state: OFF, Current state: %s",
                         self._tzl_zone_data["zoneId"],
                         new_state,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return False
             else:
@@ -519,7 +508,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
             )
             return False
 
-    async def _try_set_tzl_zone_color(self, color_id: int, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_zone_color(self, color_id: int) -> bool:
         """Pokus o nastavení barvy TZL zóny s možností opakování."""
         try:
             response_data = await self._shared_data._client.setChromazoneColor(
@@ -528,7 +517,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setChromazoneColor, parameter %s is not supported", color_id)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneColor", color_id)
                 return False
             
             if response_data:
@@ -566,10 +555,9 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
                             self._current_option = f"{color_name} (RGB: {red},{green},{blue})"
                             
                             _LOGGER.info(
-                                "Successfully set TZL zone %s color to color_id %s%s",
+                                "Successfully set TZL zone %s color to color_id %s",
                                 self._tzl_zone_data["zoneId"],
                                 color_id,
-                                " (2nd attempt)" if is_retry else ""
                             )
                             return True
                         else:
@@ -578,7 +566,6 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
                                 self._tzl_zone_data["zoneId"],
                                 expected_red, expected_green, expected_blue,
                                 red, green, blue,
-                                " (2nd attempt)" if is_retry else ""
                             )
                             return False
                     else:
@@ -605,13 +592,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
             self._shared_data.pause_updates()
             
             if option == "OFF":
-                # První pokus pro vypnutí
-                success = await self._try_set_tzl_zone_off()
-                
-                # Druhý pokus pokud první selhal
-                if not success:
-                    _LOGGER.info("Retrying to turn off TZL zone %s", self._tzl_zone_data["zoneId"])
-                    success = await self._try_set_tzl_zone_off(True)
+                await self._try_set_tzl_zone_off()
             else:
                 # Najít odpovídající barvu podle option v dictionary
                 if option in self._color_options_data:
@@ -619,14 +600,7 @@ class SpaTzlZoneColorSelect(SpaSelectBase):
                     color_id = color_data["color_id"]
                     
                     if color_id is not None:
-                        # První pokus pro nastavení barvy
-                        success = await self._try_set_tzl_zone_color(color_id)
-                        
-                        # Druhý pokus pokud první selhal
-                        if not success:
-                            _LOGGER.info("Retrying to set TZL zone %s color to color_id %s", 
-                                       self._tzl_zone_data["zoneId"], color_id)
-                            success = await self._try_set_tzl_zone_color(color_id, True)
+                        await self._try_set_tzl_zone_color(color_id)
                     else:
                         _LOGGER.error(f"Color_id is None for option: {option}")
                 else:
@@ -715,7 +689,7 @@ class SpaTzlZoneIntensitySelect(SpaSelectBase):
                 self._attr_current_option = str(intensity)
                 _LOGGER.debug("Updated TZL Zone Intensity %s: %s", self._tzl_zone_data["zoneId"], intensity)
 
-    async def _try_set_tzl_zone_intensity(self, intensity: int, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_zone_intensity(self, intensity: int) -> bool:
         """Pokus o nastavení intenzity TZL zóny s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -728,7 +702,7 @@ class SpaTzlZoneIntensitySelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setChromazoneBrightness, parameter %s is not supported", intensity)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneBrightness", intensity)
                 return False
             
             if response_data:
@@ -746,19 +720,17 @@ class SpaTzlZoneIntensitySelect(SpaSelectBase):
                 if new_intensity == intensity:
                     self._attr_current_option = str(intensity)
                     _LOGGER.info(
-                        "Successfully set TZL zone %s intensity to %s%s",
+                        "Successfully set TZL zone %s intensity to %s",
                         self._tzl_zone_data["zoneId"],
                         intensity,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return True
                 else:
                     _LOGGER.warning(
-                        "TZL zone %s was not set to correct intensity. Expected: %s, Current: %s%s",
+                        "TZL zone %s was not set to correct intensity. Expected: %s, Current: %s",
                         self._tzl_zone_data["zoneId"],
                         intensity,
                         new_intensity,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return False
             else:
@@ -785,14 +757,7 @@ class SpaTzlZoneIntensitySelect(SpaSelectBase):
         try:
             self._shared_data.pause_updates()
             intensity = int(option)
-            
-            # První pokus
-            success = await self._try_set_tzl_zone_intensity(intensity)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set TZL zone %s intensity to %s", self._tzl_zone_data["zoneId"], intensity)
-                success = await self._try_set_tzl_zone_intensity(intensity, True)
+            await self._try_set_tzl_zone_intensity(intensity)
                 
             await self._shared_data.async_force_update()
         except ValueError:
@@ -872,7 +837,7 @@ class SpaTzlZoneSpeedSelect(SpaSelectBase):
                 self._attr_current_option = str(speed)
                 _LOGGER.debug("Updated TZL Zone Speed %s: %s", self._tzl_zone_data["zoneId"], speed)
 
-    async def _try_set_tzl_zone_speed(self, speed: int, is_retry: bool = False) -> bool:
+    async def _try_set_tzl_zone_speed(self, speed: int) -> bool:
         """Pokus o nastavení rychlosti TZL zóny s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -885,7 +850,7 @@ class SpaTzlZoneSpeedSelect(SpaSelectBase):
             )
             
             if response_data is None:
-                _LOGGER.warning("Function setChromazoneSpeed, parameter %s is not supported", speed)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setChromazoneSpeed", speed)
                 return False
             
             if response_data:
@@ -903,19 +868,17 @@ class SpaTzlZoneSpeedSelect(SpaSelectBase):
                 if new_speed == speed:
                     self._attr_current_option = str(speed)
                     _LOGGER.info(
-                        "Successfully set TZL zone %s speed to %s%s",
+                        "Successfully set TZL zone %s speed to %s",
                         self._tzl_zone_data["zoneId"],
                         speed,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return True
                 else:
                     _LOGGER.warning(
-                        "TZL zone %s was not set to correct speed. Expected: %s, Current: %s%s",
+                        "TZL zone %s was not set to correct speed. Expected: %s, Current: %s",
                         self._tzl_zone_data["zoneId"],
                         speed,
                         new_speed,
-                        " (2nd attempt)" if is_retry else ""
                     )
                     return False
             else:
@@ -942,14 +905,7 @@ class SpaTzlZoneSpeedSelect(SpaSelectBase):
         try:
             self._shared_data.pause_updates()
             speed = int(option)
-            
-            # První pokus
-            success = await self._try_set_tzl_zone_speed(speed)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set TZL zone %s speed to %s", self._tzl_zone_data["zoneId"], speed)
-                success = await self._try_set_tzl_zone_speed(speed, True)
+            await self._try_set_tzl_zone_speed(speed)
                 
             await self._shared_data.async_force_update()
         except ValueError:

@@ -77,7 +77,7 @@ class SpaPumpSwitch(SpaSwitchBase):
             else:
                 self._attr_is_on = False
 
-    async def _try_set_pump_state(self, device_number: int, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_pump_state(self, device_number: int, target_state: str) -> bool:
         """Pokus o nastavení stavu čerpadla s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -85,7 +85,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             response_data = await self._shared_data._client.setJetState(device_number, target_state)
             if response_data is None:
-                _LOGGER.warning("Function setJetState, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
             pump = next(
                 (comp for comp in response_data["components"] if comp["componentType"] == "PUMP" and comp["port"] == self._pump_data["port"]),
@@ -100,10 +100,9 @@ class SpaPumpSwitch(SpaSwitchBase):
             if expected_is_on == actual_is_on:
                 self._attr_is_on = actual_is_on
                 _LOGGER.info(
-                    "Successfully %s pump %s%s",
+                    "Successfully %s pump %s",
                     "turned on" if expected_is_on else "turned off",
                     self._pump_data["port"],
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
@@ -115,7 +114,6 @@ class SpaPumpSwitch(SpaSwitchBase):
                     expected_is_on,
                     new_state,
                     actual_is_on,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -126,14 +124,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._pump_data["port"])
-
-            # První pokus
-            success = await self._try_set_pump_state(device_number, self._on_value)
-
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on pump %s", self._pump_data["port"])
-                success = await self._try_set_pump_state(device_number, self._on_value, True)
+            await self._try_set_pump_state(device_number, self._on_value)
 
             await self._shared_data.async_force_update()
         except ValueError:
@@ -148,14 +139,7 @@ class SpaPumpSwitch(SpaSwitchBase):
         try:
             self._shared_data.pause_updates()
             device_number = int(self._pump_data["port"])
-
-            # První pokus
-            success = await self._try_set_pump_state(device_number, self._off_value)
-
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off pump %s", self._pump_data["port"])
-                success = await self._try_set_pump_state(device_number, self._off_value, True)
+            await self._try_set_pump_state(device_number, self._off_value)
 
             await self._shared_data.async_force_update()
         except ValueError:

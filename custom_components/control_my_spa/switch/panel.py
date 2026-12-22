@@ -46,7 +46,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
             self._attr_is_on = self._get_panel_lock_state(data)
             _LOGGER.debug("Updated Panel Lock: %s", self._attr_is_on)
 
-    async def _try_set_panel_lock_state(self, locked: bool, is_retry: bool = False) -> bool:
+    async def _try_set_panel_lock_state(self, locked: bool) -> bool:
         """Pokus o nastavení zámku panelu s možností opakování."""
         self._is_processing = True
         self.async_write_ha_state()
@@ -54,10 +54,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         try:
             response_data = await self._client.setPanelLock(locked)
             if response_data is None:
-                _LOGGER.warning(
-                    "Function setPanelLock, parameter %s is not supported",
-                    locked,
-                )
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setPanelLock", locked)
                 return False
 
             new_state = self._get_panel_lock_state(response_data)
@@ -66,16 +63,14 @@ class SpaPanelLockSwitch(SpaSwitchBase):
                 _LOGGER.info(
                     "Successfully %s panel%s",
                     "locked" if locked else "unlocked",
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
 
             _LOGGER.warning(
-                "Panel was not %s. Expected state: %s, Current state: %s%s",
+                "Panel was not %s. Expected state: %s, Current state: %s",
                 "locked" if locked else "unlocked",
                 locked,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -86,10 +81,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         """Zamkne panel."""
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set_panel_lock_state(True)
-            if not success:
-                _LOGGER.info("Retrying to engage panel lock")
-                success = await self._try_set_panel_lock_state(True, True)
+            await self._try_set_panel_lock_state(True)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error engaging panel lock: %s", str(e))
@@ -100,10 +92,7 @@ class SpaPanelLockSwitch(SpaSwitchBase):
         """Odemkne panel."""
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set_panel_lock_state(False)
-            if not success:
-                _LOGGER.info("Retrying to release panel lock")
-                success = await self._try_set_panel_lock_state(False, True)
+            await self._try_set_panel_lock_state(False)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error releasing panel lock: %s", str(e))

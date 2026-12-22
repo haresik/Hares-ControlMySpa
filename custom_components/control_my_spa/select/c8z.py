@@ -98,7 +98,7 @@ class SpaC8zHeaterSelect(SpaSelectBase):
         self._attr_current_option = val if val in self._attr_options else None
         _LOGGER.debug("Updated C8Z heater select: %s", self._attr_current_option)
 
-    async def _try_set(self, option: str, is_retry: bool = False) -> bool:
+    async def _try_set(self, option: str) -> bool:
         self._is_processing = True
         self.async_write_ha_state()
         try:
@@ -109,16 +109,14 @@ class SpaC8zHeaterSelect(SpaSelectBase):
             if new_state == option:
                 self._attr_current_option = option
                 _LOGGER.info(
-                    "C8Z heater set to %s%s",
+                    "C8Z heater set to %s",
                     option,
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
             _LOGGER.warning(
-                "Failed to set C8Z heater. Expected: %s, returned: %s%s",
+                "Failed to set C8Z heater. Expected: %s, returned: %s",
                 option,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -130,10 +128,7 @@ class SpaC8zHeaterSelect(SpaSelectBase):
             return
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set(option)
-            if not success:
-                _LOGGER.info("Retrying to set C8Z heater to %s", option)
-                await self._try_set(option, True)
+            await self._try_set(option)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error setting C8Z heater to %s: %s", option, e)
@@ -178,7 +173,7 @@ class SpaC8zModeSelect(SpaSelectBase):
         self._attr_current_option = val if val in self._attr_options else None
         _LOGGER.debug("Updated C8Z mode select: %s", self._attr_current_option)
 
-    async def _try_set(self, option: str, is_retry: bool = False) -> bool:
+    async def _try_set(self, option: str) -> bool:
         self._is_processing = True
         self.async_write_ha_state()
         try:
@@ -189,16 +184,14 @@ class SpaC8zModeSelect(SpaSelectBase):
             if new_state == option:
                 self._attr_current_option = option
                 _LOGGER.info(
-                    "C8Z mode set to %s%s",
+                    "C8Z mode set to %s",
                     option,
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
             _LOGGER.warning(
-                "Failed to set C8Z mode. Expected: %s, returned: %s%s",
+                "Failed to set C8Z mode. Expected: %s, returned: %s",
                 option,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -210,10 +203,7 @@ class SpaC8zModeSelect(SpaSelectBase):
             return
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set(option)
-            if not success:
-                _LOGGER.info("Retrying to set C8Z mode to %s", option)
-                await self._try_set(option, True)
+            await self._try_set(option)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error setting C8Z mode to %s: %s", option, e)
@@ -257,7 +247,7 @@ class SpaC8zSpeedSelect(SpaSelectBase):
         self._attr_current_option = val if val in self._attr_options else None
         _LOGGER.debug("Updated C8Z speed select: %s", self._attr_current_option)
 
-    async def _try_set(self, option: str, is_retry: bool = False) -> bool:
+    async def _try_set(self, option: str) -> bool:
         self._is_processing = True
         self.async_write_ha_state()
         try:
@@ -268,16 +258,14 @@ class SpaC8zSpeedSelect(SpaSelectBase):
             if new_state == option:
                 self._attr_current_option = option
                 _LOGGER.info(
-                    "C8Z speed set to %s%s",
+                    "C8Z speed set to %s",
                     option,
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
             _LOGGER.warning(
-                "Failed to set C8Z speed. Expected: %s, returned: %s%s",
+                "Failed to set C8Z speed. Expected: %s, returned: %s",
                 option,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -289,10 +277,7 @@ class SpaC8zSpeedSelect(SpaSelectBase):
             return
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set(option)
-            if not success:
-                _LOGGER.info("Retrying to set C8Z speed to %s", option)
-                await self._try_set(option, True)
+            await self._try_set(option)
             await self._shared_data.async_force_update()
         except Exception as e:
             _LOGGER.error("Error setting C8Z speed to %s: %s", option, e)

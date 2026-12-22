@@ -41,7 +41,7 @@ class SpaTempRangeSelect(SpaSelectBase):
             self._attr_current_option = data.get("tempRange")
             _LOGGER.debug("Updated tempRange: %s", self._attr_current_option)
 
-    async def _try_set_temp_range(self, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_temp_range(self, target_state: str) -> bool:
         """Pokus o nastavení teplotního rozsahu s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -49,16 +49,15 @@ class SpaTempRangeSelect(SpaSelectBase):
         try:
             response_data = await self._shared_data._client.setTempRange(target_state == "HIGH")
             if response_data is None:
-                _LOGGER.warning("Function setTempRange, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setTempRange", target_state)
                 return False
             new_state = response_data.get("tempRange")
             
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(
-                    "Successfully set temperature range to %s%s",
+                    "Successfully set temperature range to %s",
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
 
                 # Porovnat hodnotu z sensor.spa_desired_temperature s novou hodnotou desiredTemp
@@ -127,10 +126,9 @@ class SpaTempRangeSelect(SpaSelectBase):
                 return True
             else:
                 _LOGGER.warning(
-                    "Temperature range was not set. Expected state: %s, Current state: %s%s",
+                    "Temperature range was not set. Expected state: %s, Current state: %s",
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -144,14 +142,7 @@ class SpaTempRangeSelect(SpaSelectBase):
 
         try:
             self._shared_data.pause_updates()
-            
-            # První pokus
-            success = await self._try_set_temp_range(option)
-            
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set temperature range to %s", option)
-                success = await self._try_set_temp_range(option, True)
+            await self._try_set_temp_range(option)
                 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -187,7 +178,7 @@ class SpaHeaterModeSelect(SpaSelectBase):
             self._attr_current_option = data.get("heaterMode")
             _LOGGER.debug("Updated heaterMode: %s", self._attr_current_option)
 
-    async def _try_set_heater_mode(self, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_heater_mode(self, target_state: str) -> bool:
         """Pokus o nastavení režimu ohřevu s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -195,7 +186,7 @@ class SpaHeaterModeSelect(SpaSelectBase):
         try:
             response_data = await self._shared_data._client.setHeaterMode(target_state)
             if response_data is None:
-                _LOGGER.warning("Function setHeaterMode, parameter %s is not supported", target_state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setHeaterMode", target_state)
                 return False
 
             new_state = response_data.get("heaterMode")
@@ -203,17 +194,15 @@ class SpaHeaterModeSelect(SpaSelectBase):
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(
-                    "Successfully set heater mode to %s%s",
+                    "Successfully set heater mode to %s",
                     target_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Heater mode was not set. Expected state: %s, Current state: %s%s",
+                    "Heater mode was not set. Expected state: %s, Current state: %s",
                     target_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -227,14 +216,7 @@ class SpaHeaterModeSelect(SpaSelectBase):
 
         try:
             self._shared_data.pause_updates()
-
-            # První pokus
-            success = await self._try_set_heater_mode(option)
-
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to set heater mode to %s", option)
-                success = await self._try_set_heater_mode(option, True)
+            await self._try_set_heater_mode(option)
 
             await self._shared_data.async_force_update()
         except Exception as e:

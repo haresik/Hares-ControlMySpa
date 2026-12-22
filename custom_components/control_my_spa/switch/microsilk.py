@@ -51,34 +51,29 @@ class SpaMicrosilkSwitch(SpaSwitchBase):
         if state is not None:
             _LOGGER.debug("Updated MicroSilk: %s", state)
 
-    async def _try_set_microsilk_state(self, target_state: str, is_retry: bool = False) -> bool:
+    async def _try_set_microsilk_state(self, target_state: str) -> bool:
         self._is_processing = True
         self.async_write_ha_state()
 
         try:
             response_data = await self._shared_data._client.setMicrosilkState(target_state)
             if response_data is None:
-                _LOGGER.warning(
-                    "Function setMicrosilkState, parameter %s is not supported",
-                    target_state,
-                )
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setMicrosilkState", target_state)
                 return False
 
             new_state = self._get_microsilk_state(response_data)
             if new_state == target_state:
                 self._attr_is_on = target_state == self._on_value
                 _LOGGER.info(
-                    "Successfully %s MicroSilk%s",
+                    "Successfully %s MicroSilk",
                     "turned on" if self._attr_is_on else "turned off",
-                    " (2nd attempt)" if is_retry else "",
                 )
                 return True
 
             _LOGGER.warning(
-                "MicroSilk was not set to %s. Current state: %s%s",
+                "MicroSilk was not set to %s. Current state: %s",
                 target_state,
                 new_state,
-                " (2nd attempt)" if is_retry else "",
             )
             return False
         finally:
@@ -88,10 +83,7 @@ class SpaMicrosilkSwitch(SpaSwitchBase):
     async def _set_microsilk_state(self, target_state: str):
         try:
             self._shared_data.pause_updates()
-            success = await self._try_set_microsilk_state(target_state)
-            if not success:
-                _LOGGER.info("Retrying to set MicroSilk to %s", target_state)
-                await self._try_set_microsilk_state(target_state, True)
+            await self._try_set_microsilk_state(target_state)
             await self._shared_data.async_force_update()
         except Exception as err:
             _LOGGER.error("Error setting MicroSilk to %s: %s", target_state, err)

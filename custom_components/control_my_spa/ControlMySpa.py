@@ -5,7 +5,7 @@ import asyncio
 import logging
 import json
 import os
-from . import const
+from . import command_verify, const
 from .test_simulator import SpaTestSimulator, is_test_mode
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,7 +42,9 @@ class ControlMySpa:
             # 20s total timeout per request keeps a stalled cloud call from
             # blocking the 60s periodic update tick (aiohttp's 5-min default
             # left last_reported frozen long enough to trip the stale alert).
-            self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
+            self.session = aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=const.COMMAND_READ_TIMEOUT)
+            )
 
     async def close(self):
         if self.session:
@@ -245,25 +247,77 @@ class ControlMySpa:
             _LOGGER.error(f"constructCurrentState Error: {e}")
             return None
 
-    async def _postAndRefresh(self, endpoint, payload):
+    async def _post_command_and_poll(self, endpoint, payload, verify_fn):
+        """Jeden POST, poté poll GET dashboardu do potvrzení stavu (issue #56)."""
         if is_test_mode():
-            return await self._test_simulator.post_and_refresh(self, endpoint, payload)
+            return await self._test_simulator.post_and_refresh(
+                self, endpoint, payload, verify_fn
+            )
         try:
             if not self.isLoggedIn() and not await self.login():
-                _LOGGER.error(f"Error in {endpoint}: authentication failed")
+                _LOGGER.error("Error in %s: authentication failed", endpoint)
                 return None
 
-            headers = {**self.getAuthHeaders(), 'Content-Type': 'application/json'}
-            async with self.session.post(f'{self.BASE_URL}{endpoint}', json=payload, headers=headers, ssl=const.VERIFY_SSL) as resp:
-                if resp.status == 200:
-                    await asyncio.sleep(5)
-                    return await self.getSpa()
-                else:
-                    textResponse = await resp.text()
-                    _LOGGER.error(f"Error in {endpoint}: {textResponse} Data: {payload}")
+            headers = {**self.getAuthHeaders(), "Content-Type": "application/json"}
+            post_timeout = aiohttp.ClientTimeout(total=const.COMMAND_POST_TIMEOUT)
+            try:
+                async with self.session.post(
+                    f"{self.BASE_URL}{endpoint}",
+                    json=payload,
+                    headers=headers,
+                    ssl=const.VERIFY_SSL,
+                    timeout=post_timeout,
+                ) as resp:
+                    if resp.status == 200:
+                        _LOGGER.debug("Command %s: HTTP 200", endpoint)
+                    else:
+                        text_response = await resp.text()
+                        if resp.status == 504:
+                            _LOGGER.warning(
+                                "Command %s: HTTP 504 (gateway timeout); ověřím stav dashboardem. Data: %s",
+                                endpoint,
+                                payload,
+                            )
+                        else:
+                            _LOGGER.error(
+                                "Command %s: HTTP %s: %s Data: %s",
+                                endpoint,
+                                resp.status,
+                                text_response,
+                                payload,
+                            )
+            except asyncio.TimeoutError:
+                _LOGGER.warning(
+                    "Command %s: POST timeout (~%ss); ověřím stav dashboardem. Data: %s",
+                    endpoint,
+                    const.COMMAND_POST_TIMEOUT,
+                    payload,
+                )
+
+            await asyncio.sleep(const.COMMAND_POLL_INITIAL_DELAY)
+            deadline = time.monotonic() + const.COMMAND_POLL_MAX
+            while time.monotonic() < deadline:
+                state = await self.getSpa()
+                if state and verify_fn(state, payload):
+                    return state
+                remaining = deadline - time.monotonic()
+                if remaining <= const.COMMAND_POLL_INTERVAL:
+                    break
+                await asyncio.sleep(const.COMMAND_POLL_INTERVAL)
+
+            _LOGGER.warning(
+                "Command %s: stav nepotvrzen do %ss. Data: %s",
+                endpoint,
+                const.COMMAND_POLL_MAX,
+                payload,
+            )
         except Exception as e:
-            _LOGGER.error(f"Error in {endpoint}: {e}")
+            _LOGGER.error("Error in %s: %s", endpoint, e)
         return None
+
+    async def _postAndRefresh(self, endpoint, payload):
+        verify_fn = command_verify.for_endpoint(endpoint, payload)
+        return await self._post_command_and_poll(endpoint, payload, verify_fn)
 
     async def setTemp(self, temp):
         return await self._postAndRefresh("/spa-commands/temperature/value", {

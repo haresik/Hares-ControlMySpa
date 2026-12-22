@@ -55,7 +55,7 @@ class SpaFilter2Switch(SpaSwitchBase):
             self._attr_is_on = self._get_filter2_state(data)
             _LOGGER.debug("Updated Filter 2: %s", self._attr_is_on)
 
-    async def _try_set_filter2_state(self, state: str, is_retry: bool = False) -> bool:
+    async def _try_set_filter2_state(self, state: str) -> bool:
         """Pokus o nastavení stavu druhého filtru s možností opakování."""
         self._is_processing = True  # Zneplatnění tlačítka
         self.async_write_ha_state()
@@ -63,7 +63,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         try:
             response_data = await self._client.setFilter2Toggle(state)
             if response_data is None:
-                _LOGGER.warning("Function setFilter2Toggle, parameter %s is not supported", state)
+                _LOGGER.warning("Command not confirmed for %s (%s)", "setFilter2Toggle", state)
                 return False
 
             new_state = self._get_filter2_state(response_data)
@@ -74,16 +74,14 @@ class SpaFilter2Switch(SpaSwitchBase):
                 _LOGGER.info(
                     "Successfully %s filter 2%s",
                     "turned on" if state == "ON" else "turned off",
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return True
             else:
                 _LOGGER.warning(
-                    "Filter 2 was not %s. Expected state: %s, Current state: %s%s",
+                    "Filter 2 was not %s. Expected state: %s, Current state: %s",
                     "turned on" if state == "ON" else "turned off",
                     expected_state,
                     new_state,
-                    " (2nd attempt)" if is_retry else ""
                 )
                 return False
         finally:
@@ -94,14 +92,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         """Zapnutí druhého filtru."""
         try:
             self._shared_data.pause_updates()
-
-            # První pokus
-            success = await self._try_set_filter2_state("ON")
-
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn on filter 2")
-                success = await self._try_set_filter2_state("ON", True)
+            await self._try_set_filter2_state("ON")
 
             await self._shared_data.async_force_update()
         except Exception as e:
@@ -113,14 +104,7 @@ class SpaFilter2Switch(SpaSwitchBase):
         """Vypnutí druhého filtru."""
         try:
             self._shared_data.pause_updates()
-
-            # První pokus
-            success = await self._try_set_filter2_state("OFF")
-
-            # Druhý pokus pokud první selhal
-            if not success:
-                _LOGGER.info("Retrying to turn off filter 2")
-                success = await self._try_set_filter2_state("OFF", True)
+            await self._try_set_filter2_state("OFF")
 
             await self._shared_data.async_force_update()
         except Exception as e:
