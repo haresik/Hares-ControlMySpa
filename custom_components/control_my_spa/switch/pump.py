@@ -83,7 +83,15 @@ class SpaPumpSwitch(SpaSwitchBase):
         self.async_write_ha_state()
 
         try:
-            response_data = await self._shared_data._client.setJetState(device_number, target_state)
+            response_data = await self._shared_data._client.setJetState(
+                device_number,
+                target_state,
+                allow_low_circulation=(
+                    device_number == 0
+                    and target_state == "OFF"
+                    and getattr(self, "_attr_is_on", None) is True
+                ),
+            )
             if response_data is None:
                 _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False

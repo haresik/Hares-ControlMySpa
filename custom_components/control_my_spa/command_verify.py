@@ -54,6 +54,40 @@ def verify_component_state(state: dict[str, Any], payload: dict[str, Any]) -> bo
     return comp.get("value") == payload.get("state")
 
 
+def verify_jet_high_speed_off(
+    state: dict[str, Any], payload: dict[str, Any]
+) -> bool:
+    """Accept LOW as an observed end to high-speed jet operation."""
+    if (
+        payload.get("componentType") != "jet"
+        or payload.get("state") != "OFF"
+        or payload.get("deviceNumber") is None
+    ):
+        return False
+
+    if verify_component_state(state, payload):
+        return True
+
+    if (
+        str(payload["deviceNumber"]) != "0"
+        or state.get("isOnline") is not True
+        or state.get("panelLock") is not False
+    ):
+        return False
+
+    comp = _find_component(state, "PUMP", payload["deviceNumber"])
+    if comp is None:
+        return False
+
+    available = comp.get("availableValues")
+    return (
+        comp.get("value") == "LOW"
+        and isinstance(available, list)
+        and len(available) == 3
+        and all(speed in available for speed in ("OFF", "LOW", "HIGH"))
+    )
+
+
 def verify_temperature_value(state: dict[str, Any], payload: dict[str, Any]) -> bool:
     target = _parse_float(payload.get("value"))
     current = _parse_float(state.get("desiredTemp"))
