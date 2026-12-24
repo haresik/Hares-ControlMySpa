@@ -71,7 +71,16 @@ class SpaPumpSelect(SpaSelectBase):
         self.async_write_ha_state()
         
         try:
-            response_data = await self._shared_data._client.setJetState(device_number, target_state)
+            allow_low_circulation = (
+                device_number == 0
+                and target_state == "OFF"
+                and self._attr_current_option == "HIGH"
+            )
+            response_data = await self._shared_data._client.setJetState(
+                device_number,
+                target_state,
+                allow_low_circulation=allow_low_circulation,
+            )
             if response_data is None:
                 _LOGGER.warning("Command not confirmed for %s (%s)", "setJetState", target_state)
                 return False
@@ -81,6 +90,14 @@ class SpaPumpSelect(SpaSelectBase):
             )
             new_state = pump["value"] if pump else None
             
+            if allow_low_circulation and new_state == "LOW":
+                self._attr_current_option = "LOW"
+                _LOGGER.info(
+                    "Pump %s remains at LOW; requested OFF was not reached",
+                    self._pump_data["port"],
+                )
+                return False
+
             if new_state == target_state:
                 self._attr_current_option = target_state
                 _LOGGER.info(

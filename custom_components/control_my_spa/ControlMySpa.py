@@ -315,8 +315,9 @@ class ControlMySpa:
             _LOGGER.error("Error in %s: %s", endpoint, e)
         return None
 
-    async def _postAndRefresh(self, endpoint, payload):
-        verify_fn = command_verify.for_endpoint(endpoint, payload)
+    async def _postAndRefresh(self, endpoint, payload, *, verify_fn=None):
+        if verify_fn is None:
+            verify_fn = command_verify.for_endpoint(endpoint, payload)
         return await self._post_command_and_poll(endpoint, payload, verify_fn)
 
     async def setTemp(self, temp):
@@ -352,8 +353,13 @@ class ControlMySpa:
     async def setLightState(self, deviceNumber, desiredState):
         return await self.setComponentState(deviceNumber, desiredState, 'light')
 
-    async def setJetState(self, deviceNumber, desiredState):
-        return await self.setComponentState(deviceNumber, desiredState, 'jet')
+    async def setJetState(self, deviceNumber, desiredState, *, allow_low_circulation=False):
+        verify_fn = None
+        if allow_low_circulation and desiredState == "OFF":
+            verify_fn = command_verify.verify_jet_high_speed_off
+        return await self.setComponentState(
+            deviceNumber, desiredState, 'jet', verify_fn=verify_fn
+        )
 
     async def setBlowerState(self, deviceNumber, desiredState):
         return await self.setComponentState(deviceNumber, desiredState, 'blower')
@@ -366,7 +372,7 @@ class ControlMySpa:
         """
         return await self.setComponentState(None, desiredState, 'microsilk')
 
-    async def setComponentState(self, deviceNumber, desiredState, componentType):
+    async def setComponentState(self, deviceNumber, desiredState, componentType, *, verify_fn=None):
         payload = {
             "state": desiredState,
             "spaId": self.spaId,
@@ -377,7 +383,9 @@ class ControlMySpa:
         # the existing payload for port-addressed components unchanged.
         if deviceNumber is not None:
             payload["deviceNumber"] = deviceNumber
-        return await self._postAndRefresh("/spa-commands/component-state", payload)
+        return await self._postAndRefresh(
+            "/spa-commands/component-state", payload, verify_fn=verify_fn
+        )
 
     async def setHeaterMode(self, mode):
         return await self._postAndRefresh("/spa-commands/temperature/heater-mode", {
