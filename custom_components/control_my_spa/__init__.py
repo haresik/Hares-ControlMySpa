@@ -30,7 +30,11 @@ PLATFORMS = [
 
 async def options_update_listener(hass: HomeAssistant, config_entry: ConfigEntry):
     """Handle options update."""
-    _LOGGER.debug('options_update_listener', config_entry.data)
+    _LOGGER.debug(
+        "options_update_listener: entry_id=%s spa_id=%s",
+        config_entry.entry_id,
+        config_entry.data.get("spa_id"),
+    )
     await hass.config_entries.async_reload(config_entry.entry_id)
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
